@@ -4,7 +4,19 @@ const { getBusyRangesForDate } = require('./calendarBusy');
 const { createPublicRescheduleToken } = require('./publicBookingToken');
 const { normalizePhone, normalizedPhoneSql } = require('../utils/phone');
 
-const CALENDAR_ID = () => process.env.CALENDAR_ID || 'danielmacleann@gmail.com';
+const CALENDAR_ID = () => process.env.CALENDAR_ID || null;
+
+// Resolve calendarId and duration from therapist (if given) or global config
+async function resolveTherapistConfig(therapistId, tenantId) {
+  if (therapistId) {
+    const [rows] = await pool.query(
+      'SELECT gcal_calendar_id, appointment_duration FROM therapists WHERE id = ? AND tenant_id = ? AND is_active = 1',
+      [therapistId, tenantId]
+    );
+    if (rows[0]) return { calendarId: rows[0].gcal_calendar_id, duration: rows[0].appointment_duration || 60 };
+  }
+  return { calendarId: CALENDAR_ID(), duration: null }; // null = read from config table
+}
 
 function normalizeBookingContext(input = {}) {
   const timezone = input.timezone || null;
@@ -90,26 +102,45 @@ async function checkClientByPhone(phone, tenantId, options = {}) {
 }
 
 // ─── Create client from onboarding data ──────────────────────────
-async function createClient(phone, onboarding, tenantId, conn, feeOverride) {
+async function createClient(phone, onboarding, tenantId, conn, feeOverride, therapistId) {
   const db = conn || pool;
   const canonicalPhone = normalizePhone(phone);
   const { first_name, last_name, age, city, country, source, timezone } = onboarding;
 
-  const [cfgRows] = await db.query(
-    'SELECT default_fee, capital_fee, capital_cities FROM config WHERE tenant_id = ?',
-    [tenantId]
-  );
-  const cfg = cfgRows[0];
-  const capitalCities = (cfg?.capital_cities || '').split(',').map(c => c.trim());
-  const autoFee = capitalCities.includes(city) ? (cfg?.capital_fee || 300) : (cfg?.default_fee || 250);
-  const fee = (feeOverride && parseInt(feeOverride) > 0) ? parseInt(feeOverride) : autoFee;
+  // Use therapist fees if available, fallback to global config
+  let fee;
+  if (therapistId && (feeOverride === undefined || feeOverride === null)) {
+    const [tRows] = await db.query(
+      'SELECT default_fee, capital_fee FROM therapists WHERE id = ? AND tenant_id = ?',
+      [therapistId, tenantId]
+    );
+    if (tRows[0]) {
+      const [cfgRows] = await db.query(
+        'SELECT capital_cities FROM config WHERE tenant_id = ?', [tenantId]
+      );
+      const capitalCities = (cfgRows[0]?.capital_cities || '').split(',').map(c => c.trim());
+      fee = capitalCities.includes(city) ? (tRows[0].capital_fee || 300) : (tRows[0].default_fee || 250);
+    }
+  }
+  if (fee === undefined) {
+    const [cfgRows] = await db.query(
+      'SELECT default_fee, capital_fee, capital_cities FROM config WHERE tenant_id = ?',
+      [tenantId]
+    );
+    const cfg = cfgRows[0];
+    const capitalCities = (cfg?.capital_cities || '').split(',').map(c => c.trim());
+    const autoFee = capitalCities.includes(city) ? (cfg?.capital_fee || 300) : (cfg?.default_fee || 250);
+    fee = (feeOverride && parseInt(feeOverride) > 0) ? parseInt(feeOverride) : autoFee;
+  } else if (feeOverride && parseInt(feeOverride) > 0) {
+    fee = parseInt(feeOverride);
+  }
 
   let newClient;
   try {
     const [result] = await db.query(
-      `INSERT INTO clients (tenant_id, phone, first_name, last_name, age, city, country, timezone, source, fee)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [tenantId, canonicalPhone, first_name, last_name, age || null, city || 'Otro', country || 'Bolivia', timezone || 'America/La_Paz', source || 'Otro', fee]
+      `INSERT INTO clients (tenant_id, therapist_id, phone, first_name, last_name, age, city, country, timezone, source, fee)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [tenantId, therapistId || null, canonicalPhone, first_name, last_name, age || null, city || 'Otro', country || 'Bolivia', timezone || 'America/La_Paz', source || 'Otro', fee]
     );
     const [clients] = await db.query('SELECT * FROM clients WHERE id = ?', [result.insertId]);
     newClient = clients[0];
@@ -117,9 +148,9 @@ async function createClient(phone, onboarding, tenantId, conn, feeOverride) {
     if (err.code === 'ER_DUP_ENTRY') {
       // Reactivate soft-deleted client and update their info
       await db.query(
-        `UPDATE clients SET deleted_at = NULL, first_name = ?, last_name = ?, age = ?,
+        `UPDATE clients SET deleted_at = NULL, therapist_id = ?, first_name = ?, last_name = ?, age = ?,
          city = ?, country = ?, timezone = ?, source = ?, fee = ? WHERE ${normalizedPhoneSql('phone')} = ? AND tenant_id = ?`,
-        [first_name, last_name, age || null, city || 'Otro', country || 'Bolivia', timezone || 'America/La_Paz', source || 'Otro', fee, canonicalPhone, tenantId]
+        [therapistId || null, first_name, last_name, age || null, city || 'Otro', country || 'Bolivia', timezone || 'America/La_Paz', source || 'Otro', fee, canonicalPhone, tenantId]
       );
       const [clients] = await db.query(
         `SELECT * FROM clients WHERE ${normalizedPhoneSql('phone')} = ? AND tenant_id = ? LIMIT 1`,
@@ -156,17 +187,23 @@ async function createClient(phone, onboarding, tenantId, conn, feeOverride) {
 }
 
 // ─── Create booking (GCal + DB with compensation) ───────────────
+// bookingInput.therapist_id: optional — uses therapist's GCal calendar and duration
 async function createBooking(client, dateTime, tenantId, bookingInput = {}) {
-  const calendarId = CALENDAR_ID();
+  const therapistId = bookingInput.therapist_id || null;
+  const { calendarId: resolvedCalendarId, duration: therapistDuration } = await resolveTherapistConfig(therapistId, tenantId);
+  const calendarId = resolvedCalendarId;
   const dayStr = dateTime.split('T')[0];
   const { bookingContext, userAgent } = normalizeBookingContext(bookingInput);
   try {
-    return await withAdvisoryLock(`booking:${tenantId}:${dayStr}`, 10, async () => {
-      // Load config for duration
-      const [cfgRows] = await pool.query(
-        'SELECT appointment_duration FROM config WHERE tenant_id = ?', [tenantId]
-      );
-      const duration = cfgRows[0]?.appointment_duration || 60;
+    return await withAdvisoryLock(`booking:${tenantId}:${therapistId || 'global'}:${dayStr}`, 10, async () => {
+      // Load duration from therapist or global config
+      let duration = therapistDuration;
+      if (!duration) {
+        const [cfgRows] = await pool.query(
+          'SELECT appointment_duration FROM config WHERE tenant_id = ?', [tenantId]
+        );
+        duration = cfgRows[0]?.appointment_duration || 60;
+      }
 
       // Verify slot is free while holding a day-scoped lock to prevent overlapping concurrent bookings
       const timeMin = new Date(`${dayStr}T00:00:00-04:00`).toISOString();
@@ -219,11 +256,11 @@ async function createBooking(client, dateTime, tenantId, bookingInput = {}) {
 
           const [result] = await conn.query(
             `INSERT INTO appointments (
-               tenant_id, client_id, date_time, gcal_event_id, status, confirmed_at,
+               tenant_id, therapist_id, client_id, date_time, gcal_event_id, status, confirmed_at,
                is_first, session_number, phone, user_agent, booking_context
              )
-             VALUES (?, ?, ?, ?, 'Agendada', NULL, ?, ?, ?, ?, ?)`,
-            [tenantId, client.id, dateTime, gcalEvent.id, isFirst, sessionNumber, client.phone, userAgent, bookingContext ? JSON.stringify(bookingContext) : null]
+             VALUES (?, ?, ?, ?, ?, 'Agendada', NULL, ?, ?, ?, ?, ?)`,
+            [tenantId, therapistId || null, client.id, dateTime, gcalEvent.id, isFirst, sessionNumber, client.phone, userAgent, bookingContext ? JSON.stringify(bookingContext) : null]
           );
 
           const fee = client.fee || 250;
@@ -276,7 +313,6 @@ async function createBooking(client, dateTime, tenantId, bookingInput = {}) {
 // ─── Reschedule appointment ──────────────────────────────────────
 // Safe order: create new FIRST → only delete old if new succeeds
 async function rescheduleAppointment(clientId, oldAppointmentId, dateTime, tenantId, bookingInput = {}) {
-  const calendarId = CALENDAR_ID();
 
   // 1. Validate old appointment exists
   const [oldAppts] = await pool.query(
@@ -287,6 +323,14 @@ async function rescheduleAppointment(clientId, oldAppointmentId, dateTime, tenan
     return { error: 'Cita no encontrada', status: 404 };
   }
   const oldAppt = oldAppts[0];
+
+  // Resolve calendarId from old appointment's therapist (or global fallback)
+  const { calendarId: oldCalendarId } = await resolveTherapistConfig(oldAppt.therapist_id, tenantId);
+
+  // Propagate therapist_id to the new booking if not already set
+  if (oldAppt.therapist_id && !bookingInput.therapist_id) {
+    bookingInput = { ...bookingInput, therapist_id: oldAppt.therapist_id };
+  }
 
   // 2. Get client
   const [clients] = await pool.query('SELECT * FROM clients WHERE id = ? AND tenant_id = ?', [clientId, tenantId]);
@@ -343,7 +387,7 @@ async function rescheduleAppointment(clientId, oldAppointmentId, dateTime, tenan
         await conn.query(`DELETE FROM appointments WHERE id = ? AND tenant_id = ?`, [newApptId, tenantId]);
       });
       if (newAppt?.gcal_event_id) {
-        try { await deleteEvent(calendarId, newAppt.gcal_event_id); } catch (e) {
+        try { await deleteEvent(oldCalendarId, newAppt.gcal_event_id); } catch (e) {
           console.error('[reschedule] Failed to delete new GCal event during rollback:', e.message);
         }
       }
@@ -355,7 +399,7 @@ async function rescheduleAppointment(clientId, oldAppointmentId, dateTime, tenan
 
   // Delete old GCal event (non-fatal)
   if (oldAppt.gcal_event_id) {
-    try { await deleteEvent(calendarId, oldAppt.gcal_event_id); } catch (e) {
+    try { await deleteEvent(oldCalendarId, oldAppt.gcal_event_id); } catch (e) {
       console.error('[reschedule] Failed to delete old GCal event (non-fatal):', e.message);
     }
   }

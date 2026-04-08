@@ -5,14 +5,15 @@ const { sendServerError } = require('../utils/httpErrors');
 const router = Router();
 const DEFAULT_TENANT = 1;
 
-// GET /api/slots?date=YYYY-MM-DD
+// GET /api/slots?date=YYYY-MM-DD&therapist_id=N
 router.get('/', async (req, res) => {
   try {
-    const { date } = req.query;
+    const { date, therapist_id } = req.query;
     if (!date) return res.status(400).json({ error: 'Falta parámetro: date' });
     const tenantId = req.tenantId || DEFAULT_TENANT;
-    const slots = await getAvailableSlots(date, tenantId);
-    res.json({ slots, date });
+    const therapistId = therapist_id ? parseInt(therapist_id, 10) : null;
+    const slots = await getAvailableSlots(date, tenantId, therapistId);
+    res.json({ slots, date, therapist_id: therapistId });
   } catch (err) {
     console.error('[slots] Error:', err.message, err.response?.data || '');
     // Return empty slots instead of 500 — GCal errors shouldn't break the UI

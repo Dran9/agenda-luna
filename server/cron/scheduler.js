@@ -113,7 +113,9 @@ function startReminderCron() {
   async function scheduleNext() {
     try {
       // Get reminder time from config (default 18:40 BOT)
-      const [rows] = await pool.query('SELECT reminder_time, reminder_enabled FROM config WHERE tenant_id = 1');
+      const [tenantRows] = await pool.query('SELECT id FROM tenants LIMIT 1');
+      const tenantId = tenantRows[0]?.id || 1;
+      const [rows] = await pool.query('SELECT reminder_time, reminder_enabled FROM config WHERE tenant_id = ?', [tenantId]);
       const cfg = rows[0];
 
       if (!cfg?.reminder_enabled) {
@@ -144,11 +146,47 @@ function startReminderCron() {
       setNextRun('appointmentReminder', msUntil);
 
       reminderTimer = setTimeout(async () => {
-        console.log('[cron] Running reminder check...');
+        console.log('[cron] Running reminder check for all active therapists...');
         try {
-          const result = await checkAndSendReminders({ date: 'tomorrow', tenantId: 1 });
-          console.log(`[cron] Reminders: sent=${result.sent}, skipped=${result.skipped}, total=${result.total}`);
-          markSuccess('appointmentReminder', result, true);
+          // Get the tenant (Luna Mandala)
+          const [tenantRows] = await pool.query('SELECT id FROM tenants LIMIT 1');
+          const tenantId = tenantRows[0]?.id || 1;
+
+          // Get all active therapists with their GCal calendar IDs
+          const [therapists] = await pool.query(
+            'SELECT id, first_name, last_name, gcal_calendar_id FROM therapists WHERE tenant_id = ? AND is_active = 1',
+            [tenantId]
+          );
+
+          let totalSent = 0, totalSkipped = 0, totalTotal = 0;
+
+          if (therapists.length === 0) {
+            // Fallback: use global CALENDAR_ID if no therapists configured yet
+            const result = await checkAndSendReminders({ date: 'tomorrow', tenantId });
+            totalSent += result.sent || 0;
+            totalSkipped += result.skipped || 0;
+            totalTotal += result.total || 0;
+          } else {
+            for (const therapist of therapists) {
+              try {
+                console.log(`[cron] Reminders for ${therapist.first_name} ${therapist.last_name} (cal: ${therapist.gcal_calendar_id})`);
+                const result = await checkAndSendReminders({
+                  date: 'tomorrow',
+                  tenantId,
+                  calendarId: therapist.gcal_calendar_id,
+                });
+                totalSent += result.sent || 0;
+                totalSkipped += result.skipped || 0;
+                totalTotal += result.total || 0;
+              } catch (err) {
+                console.error(`[cron] Reminder error for therapist ${therapist.id}:`, err.message);
+              }
+            }
+          }
+
+          const summary = { sent: totalSent, skipped: totalSkipped, total: totalTotal };
+          console.log(`[cron] Reminders total: sent=${totalSent}, skipped=${totalSkipped}, total=${totalTotal}`);
+          markSuccess('appointmentReminder', summary, true);
         } catch (err) {
           console.error('[cron] Reminder error:', err.message);
           markError('appointmentReminder', err, true);
@@ -171,7 +209,9 @@ function startReminderCron() {
 function startPaymentReminderCron() {
   async function run() {
     try {
-      const result = await checkAndSendPaymentReminders({ tenantId: 1 });
+      const [tenantRows] = await pool.query('SELECT id FROM tenants LIMIT 1');
+      const tenantId = tenantRows[0]?.id || 1;
+      const result = await checkAndSendPaymentReminders({ tenantId });
       schedulerState.paymentReminder.enabled = !!result.enabled;
       markSuccess('paymentReminder', result, !!result.enabled);
       console.log(`[cron] Payment reminders: sent=${result.sent}, skipped=${result.skipped}, total=${result.total}`);

@@ -12,6 +12,7 @@ const AdminAnalytics = lazy(() => import('./pages/Admin/Analytics'));
 const AdminWhatsApp = lazy(() => import('./pages/Admin/WhatsApp'));
 const AdminFinance = lazy(() => import('./pages/Admin/Finance'));
 const AdminPreview = lazy(() => import('./pages/Admin/Preview'));
+const AdminTherapists = lazy(() => import('./pages/Admin/Therapists'));
 
 function AdminFallback() {
   return (
@@ -69,6 +70,11 @@ export default function App() {
         <Route path="/admin/finance" element={
           <Suspense fallback={<AdminFallback />}>
             <AdminFinance />
+          </Suspense>
+        } />
+        <Route path="/admin/therapists" element={
+          <Suspense fallback={<AdminFallback />}>
+            <AdminTherapists />
           </Suspense>
         } />
         <Route path="/admin-preview" element={

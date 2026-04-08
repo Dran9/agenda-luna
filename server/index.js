@@ -21,6 +21,7 @@ const webhookRoutes = require('./routes/webhook');
 const analyticsRoutes = require('./routes/analytics');
 const paymentsRoutes = require('./routes/payments');
 const voiceRoutes = require('./routes/voice');
+const therapistsRoutes = require('./routes/therapists');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -58,6 +59,8 @@ app.use('/api/webhook', webhookRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/payments', paymentsRoutes);
 app.use('/api/voice', voiceRoutes);
+app.use('/api/therapists', therapistsRoutes);      // public: /public, /:id/photo, /:id/config
+app.use('/api/admin/therapists', therapistsRoutes); // admin: CRUD con authMiddleware interno
 
 // ─── Admin reminder trigger (protected) ─────────────────────────
 app.get('/api/admin/test-reminder', authMiddleware, async (req, res) => {
@@ -162,7 +165,7 @@ app.get('*', (req, res) => {
     res.set('Expires', '0');
     res.send(html);
   } else {
-    res.send('Agenda Daniel MacLean — server running. Client build pending.');
+    res.send('Luna Mandala — server running. Client build pending.');
   }
 });
 
@@ -176,7 +179,7 @@ async function start() {
     startPaymentReminderCron();
     startAutoCompleteCron();
     app.listen(PORT, () => {
-      console.log(`Agenda Daniel MacLean running on port ${PORT}`);
+      console.log(`Luna Mandala running on port ${PORT}`);
     });
   } catch (err) {
     console.error('Failed to start:', err.message);

@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Users, CalendarDays, BarChart3, Settings, MessageSquare, DollarSign, LogOut, Menu, X } from 'lucide-react';
+import { LayoutDashboard, Users, CalendarDays, BarChart3, Settings, MessageSquare, DollarSign, LogOut, Menu, UserCog } from 'lucide-react';
 
 const NAV_ITEMS = [
   { path: '/admin', label: 'Hoy', icon: LayoutDashboard },
   { path: '/admin/appointments', label: 'Agenda', icon: CalendarDays },
   { path: '/admin/clients', label: 'Clientes', icon: Users },
+  { path: '/admin/therapists', label: 'Terapeutas', icon: UserCog },
   { path: '/admin/whatsapp', label: 'Inbox', icon: MessageSquare },
   { path: '/admin/finance', label: 'Cobros', icon: DollarSign },
   { path: '/admin/analytics', label: 'Insights', icon: BarChart3 },
@@ -37,7 +38,7 @@ export default function AdminLayout({ children, title, sidebarSubItems = [] }) {
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
       `}>
         <div className="p-5 border-b border-slate-200">
-          <div className="inline-flex rounded-full bg-[#CFE8E9] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.24em] text-[#4E769B]">Agenda Daniel MacLean</div>
+          <div className="inline-flex rounded-full bg-[#ede7f6] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.24em] text-[#5b2d8e]">Luna Mandala</div>
           <h1 className="mt-2 font-semibold text-xl text-slate-950 tracking-tight">Admin Desk</h1>
         </div>
 
@@ -53,7 +54,7 @@ export default function AdminLayout({ children, title, sidebarSubItems = [] }) {
                   onClick={() => setSidebarOpen(false)}
                   className={`
                     flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition-colors
-                    ${active ? 'bg-[#4E769B] text-white shadow-[0_14px_32px_rgba(78,118,155,0.32)]' : 'text-slate-600 hover:bg-[#CFE8E9] hover:text-slate-900'}
+                    ${active ? 'bg-[#5b2d8e] text-white shadow-[0_14px_32px_rgba(91,45,142,0.25)]' : 'text-slate-600 hover:bg-[#ede7f6] hover:text-slate-900'}
                   `}
                 >
                   <Icon size={18} />
@@ -71,7 +72,7 @@ export default function AdminLayout({ children, title, sidebarSubItems = [] }) {
                           onClick={() => setSidebarOpen(false)}
                           className={`block rounded-xl px-3 py-2 transition-colors ${
                             subActive
-                              ? 'bg-[#CFE8E9] text-slate-900'
+                              ? 'bg-[#ede7f6] text-slate-900'
                               : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
                           }`}
                         >
@@ -90,7 +91,7 @@ export default function AdminLayout({ children, title, sidebarSubItems = [] }) {
           <button
             type="button"
             onClick={handleLogout}
-            className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium text-slate-600 hover:bg-[#CFE8E9] hover:text-slate-900 w-full"
+            className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium text-slate-600 hover:bg-[#ede7f6] hover:text-slate-900 w-full"
           >
             <LogOut size={18} />
             Cerrar sesión

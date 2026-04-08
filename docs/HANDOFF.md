@@ -116,7 +116,7 @@ Read this first, then read `CLAUDE.md` and `LESSONS-LEARNED.md` if the task touc
 
 ## Update Rule
 
-When finishing an important task, update this file with:
+When finishing an important task, update this file and `CLAUDE.md` together with:
 
 - date
 - branch

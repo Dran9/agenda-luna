@@ -58,7 +58,7 @@ export default class ErrorBoundary extends React.Component {
                 fontSize: '16px',
                 fontWeight: 600,
                 color: '#FFFFFF',
-                background: '#4E769B',
+                background: '#5b2d8e',
                 cursor: 'pointer',
               }}
             >

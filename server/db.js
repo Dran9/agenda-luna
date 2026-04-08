@@ -323,23 +323,61 @@ async function initializeDatabase() {
       )
     `);
 
-    // Seed: Daniel as first tenant (idempotent)
-    const [tenants] = await conn.query('SELECT id FROM tenants WHERE slug = ?', ['daniel']);
+    // 12. therapists (one per tenant, each with own GCal calendar + schedule)
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS therapists (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        tenant_id INT NOT NULL,
+        first_name VARCHAR(100) NOT NULL,
+        last_name VARCHAR(100) NOT NULL,
+        specialty VARCHAR(200),
+        bio TEXT,
+        photo_file_key VARCHAR(100),
+        gcal_calendar_id VARCHAR(255) NOT NULL,
+        available_days JSON,
+        available_hours JSON,
+        appointment_duration INT DEFAULT 60,
+        buffer_hours INT DEFAULT 3,
+        break_start VARCHAR(5) DEFAULT '13:00',
+        break_end VARCHAR(5) DEFAULT '14:00',
+        window_days INT DEFAULT 10,
+        default_fee INT DEFAULT 250,
+        capital_fee INT DEFAULT 300,
+        special_fee INT DEFAULT 150,
+        is_active BOOLEAN DEFAULT TRUE,
+        sort_order INT DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        KEY idx_tenant (tenant_id),
+        KEY idx_active (is_active, sort_order),
+        FOREIGN KEY (tenant_id) REFERENCES tenants(id)
+      )
+    `);
+
+    // Seed: Luna Mandala as first tenant (idempotent)
+    const [tenants] = await conn.query('SELECT id FROM tenants WHERE slug = ?', ['lunamandala']);
     if (tenants.length === 0) {
-      await conn.query(
-        `INSERT INTO tenants (name, slug, domain) VALUES ('Daniel MacLean', 'daniel', 'agenda.danielmaclean.com')`
+      const [insertResult] = await conn.query(
+        `INSERT INTO tenants (name, slug, welcome_text, primary_color, secondary_color, domain)
+         VALUES ('Luna Mandala', 'lunamandala', 'Terapias holísticas', '#7c3d6e', '#5a2b50', 'localhost')`
       );
+      const newTenantId = insertResult.insertId;
       await conn.query(`
         INSERT INTO config (tenant_id, available_hours, available_days) VALUES (
-          1,
-          '{"lunes":["08:00","09:00","10:00","11:00","12:00","16:00","17:00","18:00","19:00","20:00"],"martes":["08:00","09:00","10:00","11:00","12:00","16:00","17:00","18:00","19:00","20:00"],"miercoles":["08:00","09:00","10:00","11:00","12:00","16:00","17:00","18:00","19:00","20:00"],"jueves":["08:00","09:00","10:00","11:00","12:00","16:00","17:00","18:00","19:00","20:00"],"viernes":["08:00","09:00","10:00","11:00","12:00","16:00","17:00","18:00","19:00","20:00"]}',
+          ?,
+          '{"lunes":["09:00","10:00","11:00","12:00","15:00","16:00","17:00","18:00"],"martes":["09:00","10:00","11:00","12:00","15:00","16:00","17:00","18:00"],"miercoles":["09:00","10:00","11:00","12:00","15:00","16:00","17:00","18:00"],"jueves":["09:00","10:00","11:00","12:00","15:00","16:00","17:00","18:00"],"viernes":["09:00","10:00","11:00","12:00","15:00","16:00","17:00","18:00"]}',
           '["lunes","martes","miercoles","jueves","viernes"]'
         )
-      `);
-      console.log('[DB] Seed: tenant "daniel" + config created');
+      `, [newTenantId]);
+      console.log(`[DB] Seed: tenant "lunamandala" (id=${newTenantId}) + config created`);
     }
 
     // Schema migrations (safe to re-run)
+    // Multi-therapist migrations
+    await conn.query(`ALTER TABLE appointments ADD COLUMN IF NOT EXISTS therapist_id INT AFTER tenant_id`).catch(() => {});
+    await conn.query(`ALTER TABLE appointments ADD KEY IF NOT EXISTS idx_therapist (therapist_id)`).catch(() => {});
+    await conn.query(`ALTER TABLE clients ADD COLUMN IF NOT EXISTS therapist_id INT AFTER tenant_id`).catch(() => {});
+    await conn.query(`ALTER TABLE clients ADD KEY IF NOT EXISTS idx_therapist (therapist_id)`).catch(() => {});
     await conn.query(`ALTER TABLE config ADD COLUMN IF NOT EXISTS monthly_goal INT DEFAULT NULL`).catch(() => {});
     await conn.query(`ALTER TABLE config ADD COLUMN IF NOT EXISTS retention_rules JSON`).catch(() => {});
     await conn.query(`ALTER TABLE config ADD COLUMN IF NOT EXISTS payment_reminder_enabled BOOLEAN DEFAULT FALSE`).catch(() => {});
@@ -369,13 +407,9 @@ async function initializeDatabase() {
     await conn.query(`ALTER TABLE payments MODIFY COLUMN ocr_extracted_amount INT`).catch(() => {});
     await conn.query(`ALTER TABLE payments ADD COLUMN IF NOT EXISTS ocr_extracted_date VARCHAR(50)`).catch(() => {});
     await conn.query(`ALTER TABLE payments ADD COLUMN IF NOT EXISTS ocr_extracted_dest_name VARCHAR(255)`).catch(() => {});
-    await conn.query(
-      `UPDATE tenants
-       SET domain = 'agenda.danielmaclean.com'
-       WHERE slug = 'daniel' AND COALESCE(domain, '') <> 'agenda.danielmaclean.com'`
-    ).catch(() => {});
+    // (migration removed — no hardcoded domains)
 
-    console.log('[DB] All 11 tables initialized');
+    console.log('[DB] All 12 tables initialized (+ therapists)');
   } finally {
     conn.release();
   }

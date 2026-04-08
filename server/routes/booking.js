@@ -115,7 +115,7 @@ async function resolvePublicFeeOverride({ tenantId, phone, feeMode, code }) {
 // POST /api/admin/book
 router.post('/admin/book', authMiddleware, validate(adminBookingSchema), async (req, res) => {
   try {
-    const { client_id, date_time, fee_override } = req.validated;
+    const { client_id, date_time, fee_override, therapist_id } = req.validated;
     const tenantId = req.tenantId;
 
     const [clients] = await pool.query('SELECT * FROM clients WHERE id = ? AND tenant_id = ?', [client_id, tenantId]);
@@ -128,7 +128,7 @@ router.post('/admin/book', authMiddleware, validate(adminBookingSchema), async (
       client.fee = newFee;
     }
 
-    const result = await createBooking(client, date_time, tenantId);
+    const result = await createBooking(client, date_time, tenantId, { therapist_id: therapist_id || null });
     if (result.error) return res.status(result.status).json({ error: result.error });
     return res.json(result);
   } catch (err) {
@@ -148,6 +148,7 @@ router.post('/book', bookingLimiter, validate(publicBookingSchema), async (req, 
       onboarding,
       fee_mode,
       code,
+      therapist_id,
       timezone,
       ip_country_code,
       ip_country_name,
@@ -159,6 +160,7 @@ router.post('/book', bookingLimiter, validate(publicBookingSchema), async (req, 
     } = req.validated;
     const tenantId = req.tenantId || DEFAULT_TENANT;
     const bookingContext = {
+      therapist_id: therapist_id || null,
       timezone,
       ip_country_code,
       ip_country_name,
@@ -183,7 +185,7 @@ router.post('/book', bookingLimiter, validate(publicBookingSchema), async (req, 
       if (!onboarding || !onboarding.first_name || !onboarding.last_name) {
         return res.json({ status: 'needs_onboarding' });
       }
-      const newClient = await createClient(phone, onboarding, tenantId, null, feeOverride);
+      const newClient = await createClient(phone, onboarding, tenantId, null, feeOverride, therapist_id || null);
       const result = await createBooking(newClient, date_time, tenantId, bookingContext);
       if (result.error) return res.status(result.status).json({ error: result.error });
       return res.json({ status: 'booked', ...result });

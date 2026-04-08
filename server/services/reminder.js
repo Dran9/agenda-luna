@@ -63,9 +63,9 @@ async function sendAppointmentReminder(appt, eventId) {
   );
 }
 
-async function checkAndSendReminders({ date, tenantId, force = false, appointmentId = null, clientId = null, phone = null } = {}) {
+async function checkAndSendReminders({ date, tenantId, force = false, appointmentId = null, clientId = null, phone = null, calendarId: calendarIdOverride = null } = {}) {
   try {
-    const calendarId = process.env.CALENDAR_ID || 'danielmacleann@gmail.com';
+    const calendarId = calendarIdOverride || process.env.CALENDAR_ID || null;
     const canonicalPhone = phone ? normalizePhone(phone) : null;
     const targeted = !!(appointmentId || clientId || canonicalPhone);
 

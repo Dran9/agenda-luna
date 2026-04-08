@@ -149,8 +149,8 @@ export default function Calendar({ onSelectDate, selectedDate, availableDays = [
           let fw = 400;
 
           if (selected) { bg = 'var(--azul-acero)'; color = 'white'; fw = 700; }
-          else if (enabled && withSlots) { color = isPreviewNextMonth ? '#38B1B1' : '#000000'; fw = 900; }
-          else if (isPreviewNextMonth) { color = '#38B1B1'; fw = enabled ? 700 : 600; }
+          else if (enabled && withSlots) { color = isPreviewNextMonth ? '#4db8ea' : '#000000'; fw = 900; }
+          else if (isPreviewNextMonth) { color = '#4db8ea'; fw = enabled ? 700 : 600; }
           else if (enabled) { color = '#A4A4A6'; fw = 600; }
           else { color = '#A4A4A6'; fw = 600; }
 

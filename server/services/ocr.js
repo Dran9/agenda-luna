@@ -292,7 +292,7 @@ function parseBolivianReceipt(text) {
     }
   }
 
-  // Pattern 2: BISA "Para Daniel MacLean" on the same line
+  // Pattern 2: BISA "Para [nombre]" on the same line
   if (!destName) {
     const paraLine = lines.find((line) => /^para[:\s]+.+/i.test(line));
     if (paraLine) {

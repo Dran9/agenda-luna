@@ -11,29 +11,38 @@
   --gris-medio: #A4A4A6;
   --gris-claro: #C5C2C0;
   --blanco-gris: #F0EEF0;
-  --hueso: #FAF8F1;
+  --hueso: #faf7ff;
   --arena: #D4D1CB;
   --platino: #E6E6E6;
   --blanco: #FFFFFF;
 
+  /* Luna Mandala palette */
+  --lm-purple: #5b2d8e;
+  --lm-purple-light: #ede7f6;
+  --lm-purple-mid: #c4a8e0;
+  --lm-blue: #4db8ea;
+  --lm-blue-light: #e3f4fc;
+  --lm-green: #9dce00;
+  --lm-green-light: #f0facc;
+
   /* Accents */
-  --azul-acero: #4E769B;
+  --azul-acero: #5b2d8e;
   --terracota: #B34E35;
   --dorado: #FDDA78;
   --crema: #FDF0AD;
-  --turquesa: #38B1B1;
+  --turquesa: #4db8ea;
   --petroleo: #085C6D;
-  --cian-light: #CFE8E9;
+  --cian-light: #e3f4fc;
 
   /* Semantic */
-  --btn-primary-bg: #4E769B;
+  --btn-primary-bg: #5b2d8e;
   --btn-primary-text: #FFFFFF;
   --btn-secondary-bg: transparent;
   --btn-secondary-border: #D4D1CB;
   --btn-secondary-text: #3C3939;
-  --bg-page: #FAF8F1;
+  --bg-page: #faf7ff;
   --bg-card: #FFFFFF;
-  --bg-input: #F0EEF0;
+  --bg-input: #f0eaf8;
   --text-primary: #3C3939;
   --text-secondary: #A4A4A6;
   --text-placeholder: #C5C2C0;
@@ -50,7 +59,7 @@
 
 body {
   font-family: 'Work Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  background: #FAF8F1;
+  background: #faf7ff;
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -69,7 +78,7 @@ input, select, button, textarea {
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: #FAF8F1;
+  background: #faf7ff;
 }
 
 @media (min-width: 520px) {
@@ -110,12 +119,12 @@ input, select, button, textarea {
 
 .progress-dot.active {
   width: 32px;
-  background: #1e293b;
+  background: #5b2d8e;
 }
 
 .progress-dot.done {
   width: 32px;
-  background: #1e293b;
+  background: #5b2d8e;
 }
 
 /* Card */
@@ -156,7 +165,7 @@ input, select, button, textarea {
 }
 
 .input-field:focus {
-  box-shadow: 0 0 0 2px var(--azul-acero);
+  box-shadow: 0 0 0 2px #c4a8e0;
 }
 
 /* Buttons */
@@ -235,7 +244,7 @@ input, select, button, textarea {
 
 /* Notice box */
 .notice-box {
-  background: #CFE8E9;
+  background: #e3f4fc;
   border-radius: 12px;
   padding: 14px 16px;
   width: 100%;
@@ -283,7 +292,7 @@ input, select, button, textarea {
   width: 100%;
   border-radius: 999px;
   padding: 15px 19px;
-  background: #a9c5d3;
+  background: #d4eaf7;
   color: var(--negro);
 }
 
@@ -387,15 +396,15 @@ input, select, button, textarea {
 }
 
 .slot-btn:hover {
-  background: var(--azul-acero);
+  background: #5b2d8e;
   color: white;
-  border-color: var(--azul-acero);
+  border-color: #5b2d8e;
 }
 
 .slot-btn.selected {
-  background: var(--azul-acero);
+  background: #5b2d8e;
   color: white;
-  border-color: var(--azul-acero);
+  border-color: #5b2d8e;
 }
 
 /* Alert badge */
@@ -527,7 +536,7 @@ input, select, button, textarea {
   align-items: center;
   gap: 6px;
   padding: 10px 20px;
-  border: 1px solid var(--platino);
+  border: 1px solid #c4a8e0;
   border-radius: 10px;
   cursor: pointer;
   font-size: 18px;
@@ -537,7 +546,7 @@ input, select, button, textarea {
   margin: 0 auto;
   min-width: 312px;
   justify-content: center;
-  background: #D2E9ED;
+  background: #ede7f6;
 }
 
 .timezone-selector:hover {
@@ -606,7 +615,7 @@ input, select, button, textarea {
 }
 
 .timezone-item.active {
-  background: var(--cian-light);
+  background: #ede7f6;
   font-weight: 600;
 }
 
@@ -626,7 +635,7 @@ input, select, button, textarea {
   width: 42px;
   height: 42px;
   border-radius: 10px;
-  background: #4E769B;
+  background: #5b2d8e;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -642,7 +651,7 @@ input, select, button, textarea {
 
 .summary-card-sub {
   font-size: 15px;
-  color: #4E769B;
+  color: #5b2d8e;
   font-weight: 700;
 }
 

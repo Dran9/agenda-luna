@@ -9,21 +9,45 @@ function timeToMinutes(t) {
   return h * 60 + m;
 }
 
-async function getAvailableSlots(date, tenantId) {
-  const calendarId = process.env.CALENDAR_ID || 'danielmacleann@gmail.com';
+// getAvailableSlots(date, tenantId, therapistId?)
+// Si se pasa therapistId, usa la config del terapeuta (gcal_calendar_id, horarios, etc.)
+// Si no, usa la config global del tenant (compatibilidad hacia atrás)
+async function getAvailableSlots(date, tenantId, therapistId) {
+  let calendarId;
+  let availableHours, availableDays, duration, bufferHours, windowDays, breakStart, breakEnd;
 
-  // Load config
-  const [rows] = await pool.query('SELECT * FROM config WHERE tenant_id = ?', [tenantId]);
-  if (rows.length === 0) throw new Error('Config no encontrada');
-  const cfg = rows[0];
+  if (therapistId) {
+    // --- Config por terapeuta ---
+    const [tRows] = await pool.query(
+      'SELECT * FROM therapists WHERE id = ? AND tenant_id = ? AND is_active = 1',
+      [therapistId, tenantId]
+    );
+    if (tRows.length === 0) throw new Error('Terapeuta no encontrado o inactivo');
+    const t = tRows[0];
 
-  const availableHours = typeof cfg.available_hours === 'string' ? JSON.parse(cfg.available_hours) : cfg.available_hours;
-  const availableDays = typeof cfg.available_days === 'string' ? JSON.parse(cfg.available_days) : cfg.available_days;
-  const duration = cfg.appointment_duration || 60;
-  const bufferHours = cfg.buffer_hours || 3;
-  const windowDays = cfg.window_days || 10;
-  const breakStart = timeToMinutes(cfg.break_start || '13:00');
-  const breakEnd = timeToMinutes(cfg.break_end || '14:00');
+    calendarId = t.gcal_calendar_id;
+    availableHours = typeof t.available_hours === 'string' ? JSON.parse(t.available_hours) : t.available_hours;
+    availableDays  = typeof t.available_days  === 'string' ? JSON.parse(t.available_days)  : t.available_days;
+    duration    = t.appointment_duration || 60;
+    bufferHours = t.buffer_hours || 3;
+    windowDays  = t.window_days  || 10;
+    breakStart  = timeToMinutes(t.break_start || '13:00');
+    breakEnd    = timeToMinutes(t.break_end   || '14:00');
+  } else {
+    // --- Config global del tenant (fallback) ---
+    calendarId = process.env.CALENDAR_ID || null;
+    const [rows] = await pool.query('SELECT * FROM config WHERE tenant_id = ?', [tenantId]);
+    if (rows.length === 0) throw new Error('Config no encontrada');
+    const cfg = rows[0];
+
+    availableHours = typeof cfg.available_hours === 'string' ? JSON.parse(cfg.available_hours) : cfg.available_hours;
+    availableDays  = typeof cfg.available_days  === 'string' ? JSON.parse(cfg.available_days)  : cfg.available_days;
+    duration    = cfg.appointment_duration || 60;
+    bufferHours = cfg.buffer_hours || 3;
+    windowDays  = cfg.window_days  || 10;
+    breakStart  = timeToMinutes(cfg.break_start || '13:00');
+    breakEnd    = timeToMinutes(cfg.break_end   || '14:00');
+  }
 
   // Check if date is within window
   const now = new Date();

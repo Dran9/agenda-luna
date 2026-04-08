@@ -8,7 +8,7 @@ const { sendServerError } = require('../utils/httpErrors');
 const { normalizePhone, hasPhoneDigits, normalizedPhoneSql } = require('../utils/phone');
 
 const router = Router();
-const CALENDAR_ID = () => process.env.CALENDAR_ID || 'danielmacleann@gmail.com';
+const CALENDAR_ID = () => process.env.CALENDAR_ID || null;
 
 async function deleteCalendarEventIfPresent(eventId) {
   if (!eventId) return;

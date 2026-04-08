@@ -2,11 +2,18 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "client-dev",
+      "name": "Express Backend (Luna Mandala)",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--watch", "server/index.js"],
+      "port": 3000,
+      "cwd": "/Users/dran/Documents/Claude Code/agendalunamandala"
+    },
+    {
+      "name": "Vite Client (React)",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "--", "--host"],
       "port": 5173,
-      "cwd": "/Users/dran/Documents/Claude Code/agenda3.0/client"
+      "cwd": "/Users/dran/Documents/Claude Code/agendalunamandala/client"
     }
   ]
 }

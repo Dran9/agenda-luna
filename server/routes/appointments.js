@@ -5,7 +5,7 @@ const { deleteEvent } = require('../services/calendar');
 const { sendServerError } = require('../utils/httpErrors');
 
 const router = Router();
-const CALENDAR_ID = () => process.env.CALENDAR_ID || 'danielmacleann@gmail.com';
+const CALENDAR_ID = () => process.env.CALENDAR_ID || null;
 const PAYMENT_JOIN = `
   LEFT JOIN payments p ON p.id = (
     SELECT p2.id

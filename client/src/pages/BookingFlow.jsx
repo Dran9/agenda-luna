@@ -99,10 +99,19 @@ function getUserAgentString() {
 function Logo({ width = 90 }) {
   return (
     <div style={{ display: 'flex', justifyContent: 'center' }} className={width >= 120 ? 'logo' : 'logo-small'}>
-      <img src="/logo.svg" alt="Daniel MacLean" style={{ width, height: 'auto' }} />
+      <img src="/logo.svg" alt="Luna Mandala" style={{ width, height: 'auto' }} />
     </div>
   );
 }
+
+// Terapeutas de demo — se muestran cuando la API aún no tiene datos
+const DEMO_THERAPISTS = [
+  { id: 'demo-1', first_name: 'Carl', last_name: 'Jung', specialty: 'Psicología analítica y arquetipos', photo_url: null },
+  { id: 'demo-2', first_name: 'Virginia', last_name: 'Satir', specialty: 'Terapia familiar sistémica', photo_url: null },
+  { id: 'demo-3', first_name: 'Fritz', last_name: 'Perls', specialty: 'Terapia gestalt', photo_url: null },
+  { id: 'demo-4', first_name: 'Irvin', last_name: 'Yalom', specialty: 'Psicoterapia existencial', photo_url: null },
+  { id: 'demo-5', first_name: 'Melanie', last_name: 'Klein', specialty: 'Psicoanálisis y mundo interno', photo_url: null },
+];
 
 function DateTimePill({ date, timeLabel, timezoneLabel }) {
   if (!date || !timeLabel) return null;
@@ -159,17 +168,20 @@ function Layout({ children, devMode }) {
 // REDUCER
 // ═══════════════════════════════════════════════════════════════════
 const initialFlowState = {
-  screen: 1, loading: false, error: '',
+  screen: 0, loading: false, error: '',  // screen 0 = therapist selection
   clientId: null, clientName: '',
   activeAppointment: null,
   showOnboarding: false, isReturning: false,
   rescheduleMode: false, oldAppointment: null, wasRescheduled: false,
   rescheduleToken: '',
   bookedAppointment: null,
+  selectedTherapistId: null,
 };
 
 function flowReducer(state, action) {
   switch (action.type) {
+    case 'SELECT_THERAPIST':
+      return { ...state, screen: 1, selectedTherapistId: action.therapistId, error: '' };
     case 'PICK_SLOT':
       return { ...state, screen: state.rescheduleMode ? 7 : 2, error: '' };
     case 'PHONE_CHECK_START':
@@ -209,7 +221,8 @@ function flowReducer(state, action) {
     case 'BOOK_ERROR':
       return { ...state, loading: false, error: action.error };
     case 'ENTER_RESCHEDULE':
-      return { ...state, screen: 1, rescheduleMode: true, oldAppointment: action.oldAppointment, error: '' };
+      // Go to screen 1 directly (therapist already known from existing appointment)
+      return { ...state, screen: 1, rescheduleMode: true, oldAppointment: action.oldAppointment, selectedTherapistId: action.therapistId || state.selectedTherapistId, error: '' };
     case 'RESCHEDULE_START':
       return { ...state, loading: true, error: '' };
     case 'RESCHEDULE_SUCCESS':
@@ -256,6 +269,11 @@ export default function BookingFlow() {
 
   const [flow, dispatch] = useReducer(flowReducer, initialFlowState);
   const [config, setConfig] = useState(null);
+
+  // Therapist list (loaded once on mount)
+  const [therapists, setTherapists] = useState([]);
+  const [therapistsLoading, setTherapistsLoading] = useState(true);
+  const [therapistPickId, setTherapistPickId] = useState(null); // local selection in screen 0
 
   // Timezone
   const [selectedTz, setSelectedTz] = useState(DEFAULT_TZ);
@@ -337,8 +355,23 @@ export default function BookingFlow() {
     }
   }, [parsedPrefilledPhone]);
 
-  // Load config
-  useEffect(() => { api.get('/config/public').then(setConfig).catch(() => {}); }, []);
+  // Load therapists list on mount
+  useEffect(() => {
+    setTherapistsLoading(true);
+    api.get('/therapists/public')
+      .then(data => setTherapists(data.therapists || []))
+      .catch(() => setTherapists([]))
+      .finally(() => setTherapistsLoading(false));
+  }, []);
+
+  // Load config: use therapist config when a therapist is selected, else global
+  useEffect(() => {
+    if (flow.selectedTherapistId) {
+      api.get(`/therapists/${flow.selectedTherapistId}/config`).then(setConfig).catch(() => {});
+    } else {
+      api.get('/config/public').then(setConfig).catch(() => {});
+    }
+  }, [flow.selectedTherapistId]);
 
   // Auto-detect timezone by IP for hour display and retain detected country for booking context.
   useEffect(() => {
@@ -398,12 +431,17 @@ export default function BookingFlow() {
     return dates;
   }, []);
 
+  const slotsQuery = useCallback((date) => {
+    const tid = flow.selectedTherapistId;
+    return `/slots?date=${date}${tid ? `&therapist_id=${tid}` : ''}`;
+  }, [flow.selectedTherapistId]);
+
   const prefetchDates = useCallback((dates) => {
     const toFetch = dates.filter(d => !slotsCache.has(d));
     if (toFetch.length === 0) return;
     Promise.all(
       toFetch.map(date =>
-        api.get(`/slots?date=${date}`)
+        api.get(slotsQuery(date))
           .then(data => ({ date, slots: data.slots || [] }))
           .catch(() => ({ date, slots: [] }))
       )
@@ -414,7 +452,7 @@ export default function BookingFlow() {
         return next;
       });
     });
-  }, [slotsCache]);
+  }, [slotsCache, slotsQuery]);
 
   useEffect(() => {
     if (!config) return;
@@ -436,7 +474,7 @@ export default function BookingFlow() {
     setSelectedDate(prev => prev || initialDate);
     setSlotsLoading(true);
 
-    api.get(`/slots?date=${initialDate}`)
+    api.get(slotsQuery(initialDate))
       .then((data) => {
         if (cancelled) return;
         const initialSlots = data.slots || [];
@@ -463,7 +501,7 @@ export default function BookingFlow() {
         if (remainingDates.length > 0) {
           Promise.all(
             remainingDates.map(date =>
-              api.get(`/slots?date=${date}`)
+              api.get(slotsQuery(date))
                 .then(data => ({ date, slots: data.slots || [] }))
                 .catch(() => ({ date, slots: [] }))
             )
@@ -522,13 +560,13 @@ export default function BookingFlow() {
     setSelectedSlot(null);
     try {
       if (slotsCache.has(date)) { setSlots(slotsCache.get(date)); return; }
-      const data = await api.get(`/slots?date=${date}`);
+      const data = await api.get(slotsQuery(date));
       const fetchedSlots = data.slots || [];
       setSlots(fetchedSlots);
       setSlotsCache(prev => new Map(prev).set(date, fetchedSlots));
     } catch { setSlots([]); }
     finally { setSlotsLoading(false); }
-  }, [slotsCache]);
+  }, [slotsCache, slotsQuery]);
 
   function handleDateSelect(date) { setSelectedDate(date); fetchSlots(date); }
 
@@ -555,6 +593,7 @@ export default function BookingFlow() {
     if (onboarding) body.onboarding = onboarding;
     if (urlFeeMode) body.fee_mode = urlFeeMode;
     if (urlCode) body.code = urlCode;
+    if (flow.selectedTherapistId) body.therapist_id = flow.selectedTherapistId;
 
     return body;
   }
@@ -698,6 +737,111 @@ export default function BookingFlow() {
   }
 
   // ═══════════════════════════════════════════════════════════════
+  // SCREEN 0: Therapist Selection
+  // ═══════════════════════════════════════════════════════════════
+  if (flow.screen === 0) {
+    const displayTherapists = therapistsLoading ? [] : (therapists.length > 0 ? therapists : DEMO_THERAPISTS);
+
+    return (
+      <Layout devMode={devMode}>
+        <Logo width={110} />
+        <h1 style={{ fontSize: 32, fontWeight: 700, textAlign: 'center', color: 'var(--negro)', marginBottom: 4 }}>
+          Luna Mandala
+        </h1>
+        <p style={{ fontSize: 18, color: '#5b2d8e', textAlign: 'center', marginBottom: 28, fontWeight: 500 }}>
+          Terapias holísticas
+        </p>
+
+        <div className="card" style={{ marginBottom: 20 }}>
+          <p style={{ fontSize: 19, fontWeight: 600, color: 'var(--negro)', marginBottom: 4 }}>
+            ¿Con quién deseas trabajar?
+          </p>
+
+          {therapistsLoading ? (
+            <p style={{ fontSize: 16, color: 'var(--gris-medio)', textAlign: 'center', padding: '20px 0' }}>
+              Cargando terapeutas...
+            </p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16 }}>
+              {displayTherapists.map(t => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTherapistPickId(t.id)}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 14,
+                    padding: '14px 16px', borderRadius: 14, cursor: 'pointer',
+                    border: therapistPickId === t.id ? '2px solid #5b2d8e' : '2px solid var(--platino)',
+                    background: therapistPickId === t.id ? '#ede7f6' : 'white',
+                    transition: 'all 0.15s', textAlign: 'left', width: '100%',
+                  }}
+                >
+                  {t.photo_url ? (
+                    <img
+                      src={t.photo_url}
+                      alt={`${t.first_name} ${t.last_name}`}
+                      style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+                    />
+                  ) : (
+                    <div style={{
+                      width: 52, height: 52, borderRadius: '50%', flexShrink: 0,
+                      background: '#ede7f6', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      fontSize: 20, fontWeight: 700, color: '#5b2d8e',
+                    }}>
+                      {t.first_name[0]}{t.last_name[0]}
+                    </div>
+                  )}
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--negro)' }}>
+                      {t.first_name} {t.last_name}
+                    </div>
+                    {t.specialty && (
+                      <div style={{ fontSize: 15, color: '#5b2d8e', marginTop: 2 }}>{t.specialty}</div>
+                    )}
+                  </div>
+                  <div style={{
+                    width: 22, height: 22, borderRadius: '50%', flexShrink: 0,
+                    border: therapistPickId === t.id ? '2px solid #5b2d8e' : '2px solid var(--gris-medio)',
+                    background: therapistPickId === t.id ? '#5b2d8e' : 'transparent',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  }}>
+                    {therapistPickId === t.id && (
+                      <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'white' }} />
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {flow.error && (
+          <p style={{ color: 'var(--terracota)', fontSize: 16, textAlign: 'center', marginBottom: 12 }}>
+            {flow.error}
+          </p>
+        )}
+
+        <button
+          type="button"
+          disabled={!therapistPickId}
+          className="btn-primary"
+          onClick={() => {
+            if (!therapistPickId) return;
+            // Reset slots cache when therapist changes
+            setSlotsCache(new Map());
+            setSelectedDate(null);
+            setSlots([]);
+            dispatch({ type: 'SELECT_THERAPIST', therapistId: therapistPickId });
+          }}
+          style={{ opacity: therapistPickId ? 1 : 0.5 }}
+        >
+          Continuar <ArrowRight size={18} />
+        </button>
+      </Layout>
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════════
   // SCREEN 1: Calendar + Slots
   // ═══════════════════════════════════════════════════════════════
   if (flow.screen === 1) {
@@ -731,12 +875,31 @@ export default function BookingFlow() {
       } catch (err) { dispatch({ type: 'PHONE_ERROR', error: err.message }); }
     }
 
+    const activeTherapist = therapists.find(t => t.id === flow.selectedTherapistId);
+
     return (
       <Layout devMode={devMode}>
         <Logo width={120} />
-        <h1 style={{ fontSize: 30, fontWeight: 600, textAlign: 'center', color: 'var(--negro)', marginBottom: 16, lineHeight: 1.15 }}>
+        <h1 style={{ fontSize: 30, fontWeight: 600, textAlign: 'center', color: 'var(--negro)', marginBottom: activeTherapist ? 8 : 16, lineHeight: 1.15 }}>
           {flow.rescheduleMode ? 'Elige tu nueva hora' : 'Encuentra el mejor momento para tu sesión'}
         </h1>
+        {activeTherapist && (
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 14 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#ede7f6', border: '1px solid #c4a8e0', borderRadius: 20, padding: '5px 14px 5px 8px' }}>
+              {activeTherapist.photo_url ? (
+                <img src={activeTherapist.photo_url} alt="" style={{ width: 26, height: 26, borderRadius: '50%', objectFit: 'cover' }} />
+              ) : (
+                <div style={{ width: 26, height: 26, borderRadius: '50%', background: '#d4b8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: '#5b2d8e' }}>
+                  {activeTherapist.first_name[0]}{activeTherapist.last_name[0]}
+                </div>
+              )}
+              <span style={{ fontSize: 15, fontWeight: 600, color: '#5b2d8e' }}>
+                {activeTherapist.first_name} {activeTherapist.last_name}
+              </span>
+              <button type="button" onClick={() => { dispatch({ type: 'GO_BACK', screen: 0 }); }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 13, color: '#8b5cbe', marginLeft: 2 }}>✕</button>
+            </div>
+          </div>
+        )}
         {(flow.rescheduleMode || urlReschedule) && (
           <div style={{ background: 'var(--dorado)', textAlign: 'center', padding: '10px 16px', borderRadius: 12, marginBottom: 12, fontSize: 18, fontWeight: 600, color: 'var(--negro)' }}>
             {flow.clientName
@@ -909,8 +1072,8 @@ export default function BookingFlow() {
         </h1>
         {flow.showOnboarding && (
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
-            <div style={{ width: 48, height: 48, borderRadius: '50%', background: '#CFE8E9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <SmilePlus size={22} color="#4E769B" />
+            <div style={{ width: 48, height: 48, borderRadius: '50%', background: '#ede7f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <SmilePlus size={22} color="#5b2d8e" />
             </div>
           </div>
         )}
@@ -1080,8 +1243,8 @@ export default function BookingFlow() {
 
         {/* Icono superior */}
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 14 }}>
-          <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#CFE8E9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <CalendarArrowUp size={26} color="#4E769B" />
+          <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#ede7f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <CalendarArrowUp size={26} color="#5b2d8e" />
           </div>
         </div>
 
@@ -1092,7 +1255,7 @@ export default function BookingFlow() {
 
         {/* Sub-encabezado */}
         <p style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontSize: 20, fontWeight: 600, color: '#3C3939', textAlign: 'center', marginBottom: 20 }}>
-          <CircleArrowRight size={20} color="#4E769B" />
+          <CircleArrowRight size={20} color="#5b2d8e" />
           Continúa para <strong style={{ fontWeight: 800 }}>reprogramar</strong>
         </p>
 
@@ -1109,13 +1272,13 @@ export default function BookingFlow() {
         </div>
 
         {/* Bloque NUEVA PROPUESTA */}
-        <div className="card" style={{ marginBottom: 24, background: '#FDFAE8', border: '1px solid #4E769B' }}>
+        <div className="card" style={{ marginBottom: 24, background: '#f3eeff', border: '1px solid #c4a8e0' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
             <div className="detail-icon" style={{ background: '#FEF3C7' }}><Clock4 size={18} color="#D97706" /></div>
             <div>
               <div style={{ fontSize: 17, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#D97706', marginBottom: 4 }}>Nueva propuesta</div>
               <div style={{ fontSize: 18, fontWeight: 700, color: '#3C3939' }}>{formatDateES(selectedDate)}</div>
-              <div style={{ fontSize: 22, fontWeight: 700, color: '#4E769B', marginTop: 2 }}>{displayTime(selectedSlot)} hs</div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: '#5b2d8e', marginTop: 2 }}>{displayTime(selectedSlot)} hs</div>
             </div>
           </div>
         </div>
@@ -1123,7 +1286,7 @@ export default function BookingFlow() {
         {flow.error && <p style={{ color: 'var(--terracota)', fontSize: 16, textAlign: 'center', marginBottom: 12 }}>{flow.error}</p>}
 
         {/* Botón principal */}
-        <button type="button" onClick={handleReschedule} disabled={flow.loading} className="btn-primary" style={{ marginBottom: 12, fontSize: 18, fontWeight: 600, background: '#4E769B' }}>
+        <button type="button" onClick={handleReschedule} disabled={flow.loading} className="btn-primary" style={{ marginBottom: 12, fontSize: 18, fontWeight: 600 }}>
           <RefreshCw size={18} />{flow.loading ? 'Reprogramando...' : 'Reprogramar'}
         </button>
 

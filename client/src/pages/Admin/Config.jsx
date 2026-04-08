@@ -489,7 +489,7 @@ export default function Config() {
                     key={day.key}
                     className={`rounded-[24px] border transition-all ${
                       dayAvail.enabled
-                        ? 'border-[#CFE8E9] bg-white shadow-[0_10px_24px_rgba(15,23,42,0.04)]'
+                        ? 'border-[#ede7f6] bg-white shadow-[0_10px_24px_rgba(15,23,42,0.04)]'
                         : 'border-slate-200 bg-slate-50/60'
                     }`}
                   >
@@ -499,7 +499,7 @@ export default function Config() {
                           type="button"
                           onClick={() => toggleDay(day.key, !dayAvail.enabled)}
                           className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors ${
-                            dayAvail.enabled ? 'bg-[#618BBF]' : 'bg-slate-200'
+                            dayAvail.enabled ? 'bg-[#7c4bbf]' : 'bg-slate-200'
                           }`}
                           aria-pressed={dayAvail.enabled}
                         >
@@ -525,7 +525,7 @@ export default function Config() {
                                 <select
                                   value={block.start}
                                   onChange={e => updateBlock(day.key, idx, 'start', e.target.value)}
-                                  className="min-w-[96px] rounded-[16px] border border-slate-200 bg-white px-3 py-1.5 text-[15px] font-semibold tracking-tight text-slate-800 shadow-[0_6px_14px_rgba(15,23,42,0.05)] outline-none transition focus:border-[#618BBF] focus:ring-2 focus:ring-[#CFE8E9]"
+                                  className="min-w-[96px] rounded-[16px] border border-slate-200 bg-white px-3 py-1.5 text-[15px] font-semibold tracking-tight text-slate-800 shadow-[0_6px_14px_rgba(15,23,42,0.05)] outline-none transition focus:border-[#7c4bbf] focus:ring-2 focus:ring-[#ede7f6]"
                                 >
                                   {TIME_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
                                 </select>
@@ -533,7 +533,7 @@ export default function Config() {
                                 <select
                                   value={block.end}
                                   onChange={e => updateBlock(day.key, idx, 'end', e.target.value)}
-                                  className="min-w-[96px] rounded-[16px] border border-slate-200 bg-white px-3 py-1.5 text-[15px] font-semibold tracking-tight text-slate-800 shadow-[0_6px_14px_rgba(15,23,42,0.05)] outline-none transition focus:border-[#618BBF] focus:ring-2 focus:ring-[#CFE8E9]"
+                                  className="min-w-[96px] rounded-[16px] border border-slate-200 bg-white px-3 py-1.5 text-[15px] font-semibold tracking-tight text-slate-800 shadow-[0_6px_14px_rgba(15,23,42,0.05)] outline-none transition focus:border-[#7c4bbf] focus:ring-2 focus:ring-[#ede7f6]"
                                 >
                                   {TIME_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
                                 </select>
@@ -573,7 +573,7 @@ export default function Config() {
                             disabled={!dayAvail.enabled}
                             className={`inline-flex h-8 w-8 items-center justify-center rounded-[14px] border transition ${
                               copyPopoverDay === day.key
-                                ? 'border-[#618BBF] bg-[#CFE8E9] text-slate-900 shadow-[0_10px_24px_rgba(97,139,191,0.24)]'
+                                ? 'border-[#7c4bbf] bg-[#ede7f6] text-slate-900 shadow-[0_10px_24px_rgba(97,139,191,0.24)]'
                                 : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-900'
                             } disabled:opacity-40 disabled:cursor-not-allowed`}
                             title="Copiar horarios"
@@ -592,13 +592,13 @@ export default function Config() {
                                   type="checkbox"
                                   checked={allTargetsSelected}
                                   onChange={e => toggleCopyAll(day.key, e.target.checked)}
-                                  className="h-5 w-5 rounded border-slate-300 accent-[#4E769B]"
+                                  className="h-5 w-5 rounded border-slate-300 accent-[#5b2d8e]"
                                 />
                                 Seleccionar todo
                               </label>
                               <div className="mt-2 space-y-2 border-t border-slate-100 pt-3">
                                 <label className="flex items-center gap-3 py-2 text-base text-slate-400">
-                                  <input type="checkbox" checked readOnly className="h-5 w-5 rounded border-slate-300 accent-[#4E769B]" />
+                                  <input type="checkbox" checked readOnly className="h-5 w-5 rounded border-slate-300 accent-[#5b2d8e]" />
                                   {day.label}
                                 </label>
                                 {DAYS.filter(d => d.key !== day.key).map(targetDay => (
@@ -607,7 +607,7 @@ export default function Config() {
                                       type="checkbox"
                                       checked={copyTo[targetDay.key] || false}
                                       onChange={e => toggleCopyTarget(targetDay.key, e.target.checked)}
-                                      className="h-5 w-5 rounded border-slate-300 accent-[#4E769B]"
+                                      className="h-5 w-5 rounded border-slate-300 accent-[#5b2d8e]"
                                     />
                                     {targetDay.label}
                                   </label>
@@ -625,7 +625,7 @@ export default function Config() {
                                   type="button"
                                   onClick={() => handleCopy(day.key)}
                                   disabled={!Object.values(copyTo).some(Boolean)}
-                                  className="rounded-2xl bg-[#4E769B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#618BBF] disabled:cursor-not-allowed disabled:opacity-40"
+                                  className="rounded-2xl bg-[#5b2d8e] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#7c4bbf] disabled:cursor-not-allowed disabled:opacity-40"
                                 >
                                   Aplicar
                                 </button>
@@ -754,7 +754,7 @@ export default function Config() {
                         type="button"
                         onClick={handleGenerateSpecialFeeLink}
                         disabled={!specialFeePhone || generatingSpecialFeeLink}
-                        className="rounded-xl bg-[#4E769B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#618BBF] disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded-xl bg-[#5b2d8e] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#7c4bbf] disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {generatingSpecialFeeLink ? 'Generando...' : 'Generar link'}
                       </button>
@@ -867,7 +867,7 @@ export default function Config() {
               <button
                 type="button"
                 onClick={() => setConfig(c => ({ ...c, reminder_enabled: c.reminder_enabled ? 0 : 1 }))}
-                className={`relative w-12 h-7 rounded-full transition-colors ${config?.reminder_enabled ? 'bg-[#4E769B]' : 'bg-slate-300'}`}
+                className={`relative w-12 h-7 rounded-full transition-colors ${config?.reminder_enabled ? 'bg-[#5b2d8e]' : 'bg-slate-300'}`}
               >
                 <span className={`absolute top-0.5 left-0.5 w-6 h-6 bg-white rounded-full shadow transition-transform ${config?.reminder_enabled ? 'translate-x-5' : 'translate-x-0'}`} />
               </button>
@@ -905,7 +905,7 @@ export default function Config() {
                 <button
                   type="button"
                   onClick={() => setConfig(c => ({ ...c, payment_reminder_enabled: c.payment_reminder_enabled ? 0 : 1 }))}
-                  className={`relative w-12 h-7 rounded-full transition-colors ${config?.payment_reminder_enabled ? 'bg-[#4E769B]' : 'bg-slate-300'}`}
+                  className={`relative w-12 h-7 rounded-full transition-colors ${config?.payment_reminder_enabled ? 'bg-[#5b2d8e]' : 'bg-slate-300'}`}
                 >
                   <span className={`absolute top-0.5 left-0.5 w-6 h-6 bg-white rounded-full shadow transition-transform ${config?.payment_reminder_enabled ? 'translate-x-5' : 'translate-x-0'}`} />
                 </button>
@@ -927,7 +927,7 @@ export default function Config() {
                     <option value={12}>12 horas antes</option>
                   </select>
                 </div>
-                <div className="rounded-xl border border-[#CFE8E9] bg-[#eef7f7] px-4 py-3 text-sm text-[#365673]">
+                <div className="rounded-xl border border-[#ede7f6] bg-[#f0eaff] px-4 py-3 text-sm text-[#5b2d8e]">
                   Requiere template aprobado en Meta. Lo eliges aquí en el panel; si lo dejas vacío, el servidor usa el fallback <code>WA_PAYMENT_REMINDER_TEMPLATE</code>.
                 </div>
               </div>
@@ -1000,7 +1000,7 @@ export default function Config() {
                       const statusClass = enabled === false
                         ? 'bg-gray-200 text-gray-600'
                         : enabled === null || enabled === undefined
-                          ? 'bg-[#CFE8E9] text-[#4E769B]'
+                          ? 'bg-[#ede7f6] text-[#5b2d8e]'
                           : 'bg-[#D9E48B] text-slate-900';
                       return (
                         <div key={item.key} className="rounded-xl border border-gray-200 p-4 bg-white">
@@ -1240,7 +1240,7 @@ export default function Config() {
                 type="button"
                 onClick={handleSave}
                 disabled={saving}
-                className="w-full rounded-xl bg-[#4E769B] px-6 py-3 text-white font-semibold transition-colors hover:bg-[#618BBF] disabled:opacity-40 lg:w-auto"
+                className="w-full rounded-xl bg-[#5b2d8e] px-6 py-3 text-white font-semibold transition-colors hover:bg-[#7c4bbf] disabled:opacity-40 lg:w-auto"
               >
                 {saving ? 'Guardando...' : 'Guardar configuración'}
               </button>
